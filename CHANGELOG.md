@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.3 — 2026-11-27
+- 新增安全快检（SSH 配置、防火墙、fail2ban、监听端口、Docker）
+- 国内测速扩到清华/阿里/中科大三镜像
+- 解锁新增巴哈姆特、B 站港澳台番剧
+
 ## v3.2 — 2026-11-27
 - 大厂化：--version / --help / --json 机器可读输出
 - 新增 install.sh、SECURITY.md、行为准则、issue/PR 模板

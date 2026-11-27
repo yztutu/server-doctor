@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# server-doctor.sh v3 — server & IP quality check with per-hop route ASN analysis
+# server-doctor.sh — server & IP quality check with per-hop route ASN analysis
 # https://github.com/yztutu/server-doctor
 set -u
 if [ -t 1 ]; then B=$'\033[1m'; DIM=$'\033[2m'; R=$'\033[0m'; RED=$'\033[31m'; GRN=$'\033[32m'; YEL=$'\033[33m'; CYN=$'\033[36m'
@@ -11,13 +11,18 @@ hr(){ printf "%s─────────────────────�
 title(){ hr; printf "%s%s%s\n" "$B" "$*" "$R"; }
 kv(){ printf "  %-16s %s\n" "$1" "$2"; }
 have(){ command -v "$1" >/dev/null 2>&1; }
-UA="Mozilla/5.0 (X11; Linux x86_64) server-doctor/3.0"
+VERSION="3.2.0"
+UA="Mozilla/5.0 (X11; Linux x86_64) server-doctor/${VERSION}"
 get(){ curl -s -m "${2:-8}" -A "$UA" "$1" 2>/dev/null; }
 code(){ curl -s -o /dev/null -w "%{http_code}" -m "${2:-8}" -A "$UA" "$1" 2>/dev/null; }
 py(){ python3 -c "$1" 2>/dev/null; }
 SCORE=100; deduct(){ SCORE=$((SCORE-$1)); [ "$SCORE" -lt 0 ] && SCORE=0; }
 START_TS=$(date +%s)
-printf "%s🩺 server-doctor v3%s  %s\n" "$B" "$R" "$(date '+%F %T %Z')"
+case "${1:-}" in
+  --version|-v) echo "server-doctor $VERSION"; exit 0 ;;
+  --help|-h) echo "Usage: server-doctor.sh [--json]"; echo "  (no args)  full check with text + HTML report"; echo "  --json     also write results to /tmp/server-doctor.json"; exit 0 ;;
+esac
+printf "%s🩺 server-doctor v%s%s  %s\n" "$B" "$VERSION" "$R" "$(date '+%F %T %Z')"
 
 # ---------- system & performance ----------
 title "System"
@@ -215,3 +220,13 @@ h1{font-size:20px;margin:0 0 4px}.sub{color:#94a3b8;font-size:13px;margin-bottom
 </div></body></html>
 HTMLEOF
 printf "%s可视化报告已存到 %s，用浏览器打开就是一张能截图晒的成绩单。%s\n" "$DIM" "$HTML" "$R"
+if [ "${1:-}" = "--json" ] && have python3; then
+  python3 - "$SCORE" "$GRADE" "${PURITY:-0}" "$UNLOCK_PASS" "$UNLOCK_TOTAL" "${MAINIP:-}" "$BILI_ZONE" "$ROUTE_CT" "$ROUTE_CU" "$ROUTE_CM" "$VERSION" <<'PYEOF'
+import json,sys
+s={"tool":"server-doctor","version":sys.argv[11],"ip":sys.argv[6],"score":int(sys.argv[1]),"grade":sys.argv[2],
+"purity":int(sys.argv[3]),"unlock_pass":int(sys.argv[4]),"unlock_total":int(sys.argv[5]),"bilibili_zone":sys.argv[7],
+"routes":{"telecom":sys.argv[8],"unicom":sys.argv[9],"mobile":sys.argv[10]}}
+open("/tmp/server-doctor.json","w").write(json.dumps(s,ensure_ascii=False,indent=2))
+print("JSON 已存到 /tmp/server-doctor.json")
+PYEOF
+fi

@@ -45,7 +45,8 @@ MAINIP="${IP4:-$IP6}"; PURITY=100
 if [ -n "$MAINIP" ]; then
   J=$(get "http://ip-api.com/json/${MAINIP}?fields=status,country,regionName,city,isp,org,as,proxy,hosting,mobile" 8)
   if [ -n "$J" ] && have python3; then
-    kv "Location" "$(py "import sys,json;d=json.loads(sys.stdin.read() or '{}');print(d.get('country','-'),'/',d.get('regionName','-'),'/',d.get('city','-'))" <<<"$J")"
+    LOC=$(py "import sys,json;d=json.loads(sys.stdin.read() or '{}');print(d.get('country','-'),'/',d.get('regionName','-'),'/',d.get('city','-'))" <<<"$J")
+    kv "Location" "$LOC"
     kv "ISP / ASN" "$(py "import sys,json;d=json.loads(sys.stdin.read() or '{}');print(d.get('isp','-'),'·',d.get('as','-'))" <<<"$J")"
     P=$(py "import sys,json;print(json.loads(sys.stdin.read() or '{}').get('proxy'))" <<<"$J")
     H=$(py "import sys,json;print(json.loads(sys.stdin.read() or '{}').get('hosting'))" <<<"$J")
@@ -101,16 +102,20 @@ hop_ips(){
 }
 ping_ms(){ local out; out=$(ping -c 4 -W 2 "$1" 2>/dev/null | awk -F/ '/rtt|round-trip/{print $5}'); [ -n "$out" ] && printf "%s" "${out%.*}" || echo "-1"; }
 : > /tmp/.sd_asn_cache
+ROUTE_CT="-"; ROUTE_CU="-"; ROUTE_CM="-"
 check_route(){
   local name="$1" ip="$2" ms hops asns label premium=0
   ms=$(ping_ms "$ip")
-  if [ "$ms" = "-1" ]; then kv "$name" "timeout"; deduct 5; return; fi
+  if [ "$ms" = "-1" ]; then kv "$name" "timeout"; deduct 5
+    case "$name" in Telecom*) ROUTE_CT="timeout" ;; Unicom*) ROUTE_CU="timeout" ;; Mobile*) ROUTE_CM="timeout" ;; esac
+    return; fi
   hops=$(hop_ips "$ip" | tail -8)
   asns=""
   for h in $hops; do asns="$asns $(asn_of "$h")"; done
   label=$(route_label "$asns")
   case "$label" in *精品*) premium=1 ;; esac
   kv "$name" "${ms} ms · $label"
+  case "$name" in Telecom*) ROUTE_CT="${ms}ms $label" ;; Unicom*) ROUTE_CU="${ms}ms $label" ;; Mobile*) ROUTE_CM="${ms}ms $label" ;; esac
   [ "$premium" = "1" ] && ok "$name 是精品线路"
   if [ "$ms" -gt 250 ] 2>/dev/null; then warn "$name 延迟偏高"; deduct 5; fi
 }
@@ -182,3 +187,31 @@ CARD="/tmp/server-doctor-card.txt"
   echo "github.com/yztutu/server-doctor"
 } > "$CARD"
 printf "%s成绩单已存到 %s，复制到论坛/群里就是一张现成的晒图。%s\n" "$DIM" "$CARD" "$R"
+HTML="/tmp/server-doctor-report.html"
+cat > "$HTML" <<HTMLEOF
+<!DOCTYPE html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>server-doctor 体检报告</title><style>
+body{margin:0;font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:#0f172a;color:#e2e8f0;display:flex;justify-content:center;padding:24px}
+.card{max-width:560px;width:100%;background:linear-gradient(160deg,#1e293b,#0f172a);border:1px solid #334155;border-radius:20px;padding:28px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+h1{font-size:20px;margin:0 0 4px}.sub{color:#94a3b8;font-size:13px;margin-bottom:20px}
+.score{display:flex;align-items:center;gap:20px;margin:18px 0}
+.num{font-size:64px;font-weight:800;color:#4ade80;line-height:1}
+.grade{font-size:15px;color:#facc15}
+.row{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid #1e293b;font-size:14px}
+.row span:first-child{color:#94a3b8}
+.bar{height:8px;background:#1e293b;border-radius:4px;overflow:hidden;margin:6px 0 14px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#38bdf8,#4ade80)}
+.foot{margin-top:18px;color:#64748b;font-size:12px;text-align:center}
+</style></head><body><div class="card">
+<h1>🩺 server-doctor 体检报告</h1><div class="sub">${MAINIP:-unknown} · ${LOC:-}</div>
+<div class="score"><div class="num">$SCORE</div><div><div class="grade">$GRADE</div><div style="color:#94a3b8;font-size:13px">满分 100</div></div></div>
+<div class="row"><span>IP 纯净度</span><span>${PURITY:-?} / 100</span></div><div class="bar"><i style="width:${PURITY:-0}%"></i></div>
+<div class="row"><span>解锁通过</span><span>$UNLOCK_PASS / $UNLOCK_TOTAL</span></div>
+<div class="row"><span>电信回程</span><span>$ROUTE_CT</span></div>
+<div class="row"><span>联通回程</span><span>$ROUTE_CU</span></div>
+<div class="row"><span>移动回程</span><span>$ROUTE_CM</span></div>
+<div class="row"><span>B 站区域判定</span><span>$BILI_ZONE</span></div>
+<div class="foot">github.com/yztutu/server-doctor · 一条命令给服务器体检</div>
+</div></body></html>
+HTMLEOF
+printf "%s可视化报告已存到 %s，用浏览器打开就是一张能截图晒的成绩单。%s\n" "$DIM" "$HTML" "$R"

@@ -1,5 +1,12 @@
 # 🩺 server-doctor
 
+[![Version](https://img.shields.io/badge/version-3.2.0-blue)](CHANGELOG.md)
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![ShellCheck](https://img.shields.io/badge/shellcheck-passing-brightgreen)](.github/workflows/shellcheck.yml)
+[![Platform](https://img.shields.io/badge/platform-Linux-lightgrey)](#)
+
+[English](README_EN.md) · [更新日志](CHANGELOG.md) · [评分规则](docs/scoring.md) · [常见问题](docs/faq.md)
+
 **一条命令，给你的服务器做一次全身体检，最后还给你打个分。**
 
 买了新 VPS 不知道好不好？IP 干不干净、解锁行不行、回国延迟高不高——不用再东拼西凑十几个脚本了。

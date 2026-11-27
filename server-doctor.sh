@@ -11,7 +11,7 @@ hr(){ printf "%s─────────────────────�
 title(){ hr; printf "%s%s%s\n" "$B" "$*" "$R"; }
 kv(){ printf "  %-16s %s\n" "$1" "$2"; }
 have(){ command -v "$1" >/dev/null 2>&1; }
-VERSION="3.2.0"
+VERSION="3.3.0"
 UA="Mozilla/5.0 (X11; Linux x86_64) server-doctor/${VERSION}"
 get(){ curl -s -m "${2:-8}" -A "$UA" "$1" 2>/dev/null; }
 code(){ curl -s -o /dev/null -w "%{http_code}" -m "${2:-8}" -A "$UA" "$1" 2>/dev/null; }
@@ -137,6 +137,8 @@ dl_speed(){
 }
 kv "国际 (Cachefly)" "$(dl_speed "https://cachefly.cachefly.net/50mb.test")"
 kv "回国 (清华镜像)" "$(dl_speed "https://mirrors.tuna.tsinghua.edu.cn/ubuntu-releases/24.04/ubuntu-24.04.1-desktop-amd64.iso" )"
+kv "回国 (阿里镜像)" "$(dl_speed "https://mirrors.aliyun.com/ubuntu-releases/24.04/ubuntu-24.04.1-desktop-amd64.iso")"
+kv "回国 (中科大镜像)" "$(dl_speed "https://mirrors.ustc.edu.cn/ubuntu-releases/24.04/ubuntu-24.04.1-desktop-amd64.iso")"
 
 # ---------- unlock (endpoint-level) ----------
 title "Streaming / AI unlock"
@@ -169,6 +171,30 @@ if [ -n "$bili" ] && have python3; then
 fi
 sp=$(code "https://open.spotify.com")
 case "$sp" in 200|301|302) ok "Spotify — 可达"; note_unlock 1 ;; *) warn "Spotify — 受限/不可达"; note_unlock 0 ;; esac
+baha=$(code "https://ani.gamer.com.tw")
+case "$baha" in 200|301|302) ok "巴哈姆特动画疯 — 可达"; note_unlock 1 ;; *) warn "巴哈姆特 — 受限/不可达"; note_unlock 0 ;; esac
+btw=$(get "https://api.bilibili.com/pgc/player/web/playurl?avid=82846771&cid=147641284&qn=120&fnval=16&area=tw" )
+if grep -q '"code":0' <<<"$btw"; then ok "B站港澳台番剧 — 可解锁"; note_unlock 1
+else warn "B站港澳台番剧 — 本区不可看"; note_unlock 0; fi
+
+# ---------- security quick check ----------
+title "Security quick check"
+SSH_PORT=$(grep -E "^Port " /etc/ssh/sshd_config 2>/dev/null | awk '{print $2}' | head -1)
+kv "SSH port" "${SSH_PORT:-22 (default)}"
+if grep -Eq "^PermitRootLogin (yes|without-password|prohibit-password)" /etc/ssh/sshd_config 2>/dev/null; then
+  warn "允许 root 直接登录（建议改密钥+禁密码）"
+fi
+if grep -Eq "^PasswordAuthentication yes" /etc/ssh/sshd_config 2>/dev/null; then
+  warn "SSH 密码登录开着（弱口令风险）"; deduct 3
+else ok "SSH 密码登录已关或默认"; fi
+if have ufw; then kv "Firewall" "ufw: $(ufw status 2>/dev/null | head -1 | cut -d: -f2)"
+elif have firewall-cmd; then kv "Firewall" "firewalld: $(firewall-cmd --state 2>/dev/null)"
+else kv "Firewall" "未检测到 ufw/firewalld"; fi
+if have fail2ban-client; then ok "fail2ban 已装"; else kv "fail2ban" "未装（可选）"; fi
+if have ss; then kv "Listening ports" "$(ss -tln 2>/dev/null | awk 'NR>1' | wc -l) 个 TCP 监听"; fi
+if have docker; then kv "Docker" "$(docker ps -q 2>/dev/null | wc -l) 个容器运行中"; fi
+UPD=$( (apt list --upgradable 2>/dev/null | grep -c upgradable) || echo 0 )
+[ "${UPD:-0}" -gt 0 ] 2>/dev/null && kv "可升级软件包" "$UPD 个"
 
 # ---------- verdict & share card ----------
 hr

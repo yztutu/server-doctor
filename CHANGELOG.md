@@ -1,5 +1,10 @@
 # Changelog
 
+## v3.2 — 2026-11-27
+- 大厂化：--version / --help / --json 机器可读输出
+- 新增 install.sh、SECURITY.md、行为准则、issue/PR 模板
+- README 加徽章与英文版
+
 ## v3.1 — 2026-11-27
 - 新增可视化 HTML 报告页（大分数、纯净度条、三网线路、解锁数）
 - 仓库结构补全：文档、示例、测试、CI
